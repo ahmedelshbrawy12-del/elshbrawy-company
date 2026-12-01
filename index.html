@@ -687,12 +687,12 @@ const dd=r=>RO()?Promise.resolve():deleteDoc(r);
 const attTid=()=>{const a=window.ATV;return(a&&typeof VIEWU!=="undefined"&&VIEWU&&VIEWU.uid===a.u&&a.t)?a.t:window.TID};
 const attRef=()=>{const t=attTid();return t?doc(db,"teams",t,"attendance","main"):null};
 window.CLOUD={
- login:(e,p)=>signInWithEmailAndPassword(auth,e,p),
+ login:(e,p)=>{window.__out=0;return signInWithEmailAndPassword(auth,e,p)},
  signup:(e,p)=>createUserWithEmailAndPassword(auth,e,p),
  reset:e=>sendPasswordResetEmail(auth,e),
  async checkPw(p){const u=auth.currentUser;if(!u||!u.email)throw{code:"auth/no-user"};await reauthenticateWithCredential(u,EmailAuthProvider.credential(u.email,p))},
  async changePw(o,n){const u=auth.currentUser;if(!u||!u.email)throw{code:"auth/no-user"};await reauthenticateWithCredential(u,EmailAuthProvider.credential(u.email,o));await updatePassword(u,n)},
- logout:()=>{try{localStorage.removeItem("cust_in")}catch(e){}return signOut(auth)},
+ logout:()=>{window.__out=1;try{localStorage.removeItem("cust_in")}catch(e){}return signOut(auth)},
  setSite:s=>sd(doc(db,...U("sites",s.id)),s),
  delSite:id=>dd(doc(db,...U("sites",id))),
  setPers:o=>sd(doc(db,...U("meta","personal")),o),
@@ -770,7 +770,11 @@ onAuthStateChanged(auth,u=>{
  stopV();
  if(roleUn){roleUn();roleUn=null}
  uid=u?u.uid:null;viewUid=null;oviewUid=null;window.ROLE=null;window.TID=null;window.LEAD=false;window.WORKER=false;window.MGR="";if(tSub){try{tSub()}catch(e){}tSub=null}okUid=null;authTok++;
- if(!u){window.onAuth(null);return}
+ if(!u){
+  var sticky=false;try{sticky=!window.__out&&localStorage.getItem("cust_in")==="1"}catch(e){}
+  if(sticky&&!window.__nullRetry){window.__nullRetry=1;
+   setTimeout(()=>{window.__nullRetry=0;if(auth.currentUser||window.__out===1&&false)return;window.onAuth(null)},4000);return}
+  window.onAuth(null);return}
  const tok=++authTok;let fin=false;
  const go=()=>{if(fin||tok!==authTok)return;fin=true;
  roleUn=onSnapshot(doc(db,"members",u.uid),d=>{
