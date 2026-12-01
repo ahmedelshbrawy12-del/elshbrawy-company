@@ -220,7 +220,7 @@ function navRestore(){let x=null;try{x=JSON.parse(localStorage.getItem("cust_nav
  if(v==="home"||v==="personal"||v==="notes"||v==="proj"||v==="report"){view=v;return}
  if(v==="note"){const n=(N.notes||[]).find(z=>z.id===x.n);if(n&&!n.lock){NID=x.n;view="note"}else view="notes";return}
  if((v==="site"||v==="sreport")&&x.c){view="home";PEND={v:v,c:x.c};setTimeout(function(){PEND=null},10000)}}
-function render(){try{if(PEND&&S&&Array.isArray(S.sites)){const s0=S.sites.find(z=>z.id===PEND.c);if(s0){view=PEND.v;cur=PEND.c;PEND=null}}render0();navSave();navTrack();thSync();typeof stkRefresh==="function"&&stkRefresh()}catch(e){console.warn(e);if(window.__show)__show("RENDER: "+e.message)}}
+function render(){try{if(PEND&&S&&Array.isArray(S.sites)){const s0=S.sites.find(z=>z.id===PEND.c);if(s0){view=PEND.v;cur=PEND.c}PEND=null}render0();navSave();navTrack();thSync();typeof stkRefresh==="function"&&stkRefresh()}catch(e){console.warn(e);if(window.__show)__show("RENDER: "+e.message)}}
 function render0(){
  if(window.ROLE==="owner"&&ME&&!OVIEW){document.body.classList.remove("rep");ownerRender();return}
  if(VIEWU&&(view==="personal"||view==="notes"||view==="note"||view==="p2p"))view="main";if(viewGM()&&view!=="main"&&view!=="users"&&view!=="team")view="main";
@@ -256,7 +256,9 @@ function render0(){
    `<div class="row"><button class="btn" onclick="addSite()">＋ موقع جديد</button><button class="btn g" onclick="view='report';render()">📄 تقرير PDF (الكل)</button></div>`;
   T.style.display="flex";T.innerHTML=`<div>إجمالي العهد<b>${f(tc)}</b></div><div>إجمالي المصروف<b>${f(ts)}</b></div><div>إجمالي المتبقي<b>${f(tc-ts)}</b></div>`;
  }else if(view==="site"){
-  const s=S.sites.find(x=>x.id===cur);T.style.display="none";SETTLE=null;
+  const s=S.sites.find(x=>x.id===cur);
+  if(!s){view="home";cur=null;return render0()}
+  T.style.display="none";SETTLE=null;
   A.innerHTML=`<div class="row"><button class="btn g" onclick="navBack()">→ رجوع</button><button class="btn g" onclick="askPin('settle','')">⚖️ تصفية</button><button class="btn r" onclick="askDel('site','')">حذف الموقع</button></div><h1>${esc(s.name)}</h1>
   <div class="card sum"><div class="m">العهدة<b>${f(s.custody)}</b></div><div class="m">المتبقي<b class="${s.custody-spent(s)<0?'bad':'ok'}">${f(s.custody-spent(s))}</b></div></div>
   <div class="row" style="margin-bottom:10px"><button class="btn" onclick="addExp()">＋ مصروف</button><button class="btn g" onclick="editCust()">تعديل العهدة</button><button class="btn g" onclick="view='sreport';render();scrollTo(0,0)">📄 PDF الموقع</button></div>`+
@@ -272,8 +274,9 @@ function render0(){
  }else if(view==="notes"||view==="note"){
   notesRender(A,T);
  }else{
-  T.style.display="none";
   const one=view==="sreport",list=one?S.sites.filter(x=>x.id===cur):S.sites;
+  if(one&&!list.length){view="home";cur=null;return render0()}
+  T.style.display="none";
   const c=list.reduce((a,s)=>a+s.custody,0),x=list.reduce((a,s)=>a+spent(s),0);
   const back=one?"site":"home";
   A.innerHTML=`<div class="row noprint"><button class="btn g" onclick="navBack()">→ رجوع</button><button class="btn" onclick="pdfHelp()">📄 حفظ كـ PDF</button></div>${one&&SETTLE&&SETTLE.id===cur?settleBar(list[0]):""}${brHdr()}<div class="dt">${new Date().toLocaleDateString("ar-EG")}</div><h1>${one?"تقرير تصفية عهدة":"تقرير تصفية العهد"}</h1>
@@ -338,8 +341,8 @@ async function doDel(kind,id){if(!(await pinOk($("pin").value))){$("pe").textCon
  if(kind==="cb"){$("dlg").close();const f=window.PINCB;window.PINCB=null;if(typeof f==="function")f();return}
  if(kind==="edit"){editExp2(id);return}
  if(kind==="settle"){$("dlg").close();settleStart();return}
- if(kind==="exp"){const s=S.sites.find(x=>x.id===cur);s.expenses=s.expenses.filter(e=>e.id!==id);idbDel(id)}
- else if(kind==="site"){S.sites.find(x=>x.id===cur).expenses.forEach(e=>idbDel(e.id));S.sites=S.sites.filter(x=>x.id!==cur);view="home"}
+ if(kind==="exp"){const s=S.sites.find(x=>x.id===cur);if(s)s.expenses=(s.expenses||[]).filter(e=>e.id!==id);idbDel(id)}
+ else if(kind==="site"){const ds=S.sites.find(x=>x.id===cur);if(ds)(ds.expenses||[]).forEach(e=>idbDel(e.id));S.sites=S.sites.filter(x=>x.id!==cur);if(typeof SETTLE!=="undefined"&&SETTLE&&SETTLE.id===cur)SETTLE=null;PEND=null;cur=null;view="home"}
  else if(kind==="img"){const e=findExp(id);if(e){idbDel(id);e.img=""}}
  save();$("dlg").close();render()}
 function hint(){}
@@ -384,20 +387,20 @@ function addPexp(){dlg(`<h3>مصروف شخصي جديد</h3><input id="a" place
 function editPexp(id){const e=P.exp.find(x=>x.id===id);if(!e)return;dlg(`<h3>تعديل مصروف شخصي</h3><input id="a" value="${esc(e.desc)}" placeholder="البيان"><input id="b" type="number" inputmode="decimal" value="${e.amt}" placeholder="المبلغ"><div class="row"><button class="btn" onclick="savePexp('${id}')">حفظ</button><button class="btn g" onclick="$('dlg').close()">إلغاء</button></div>`)}
 function savePexp(id){const d=$("a").value.trim(),m=+$("b").value;if(!d||!m)return;if(id){const e=P.exp.find(x=>x.id===id);if(e){e.desc=d;e.amt=m}}else P.exp.push({id:"p"+Date.now(),desc:d,amt:m});saveP();$("dlg").close();render()}
 function delPexp(id){dlg(`<h3>⚠️ حذف مصروف شخصي</h3><div class="m" style="line-height:2">هل أنت متأكد من حذف هذا المصروف؟ هيتشال من إجمالي مصروفاتك.</div><div class="row" style="margin-top:12px"><button class="btn r" onclick="P.exp=P.exp.filter(x=>x.id!=='${id}');saveP();$('dlg').close();render()">حذف</button><button class="btn g" onclick="$('dlg').close()">إلغاء</button></div>`)}
-function openSite(id){cur=id;view="site";render();scrollTo(0,0)}
+function openSite(id){const s0=S.sites.find(x=>x.id===id);if(!s0)return;cur=id;view="site";render();scrollTo(0,0)}
 function dlg(html){const d=$("dlg");d.innerHTML=html;if(!d.open)d.showModal()}
 function addSite(){dlg(`<h3>موقع جديد</h3><input id="a" placeholder="اسم الموقع"><input id="b" type="number" inputmode="decimal" placeholder="قيمة العهدة"><div class="row"><button class="btn" onclick="saveSite()">حفظ</button><button class="btn g" onclick="$('dlg').close()">إلغاء</button></div>`)}
 function saveSite(){const n=$("a").value.trim();if(!n)return;S.sites.push({id:"s"+Date.now(),name:n,custody:+$("b").value||0,expenses:[]});save();$("dlg").close();render()}
-function editCust(){const s=S.sites.find(x=>x.id===cur);dlg(`<h3>تعديل العهدة</h3><input id="b" type="number" inputmode="decimal" value="${s.custody}"><div class="row"><button class="btn" onclick="S.sites.find(x=>x.id===cur).custody=+$('b').value||0;save();$('dlg').close();render()">حفظ</button><button class="btn g" onclick="$('dlg').close()">إلغاء</button></div>`)}
-function delSite(){if(confirm("حذف الموقع وكل مصروفاته؟")){S.sites.find(x=>x.id===cur).expenses.forEach(e=>idbDel(e.id));S.sites=S.sites.filter(x=>x.id!==cur);save();view="home";render()}}
+function editCust(){const s=S.sites.find(x=>x.id===cur);if(!s)return;dlg(`<h3>تعديل العهدة</h3><input id="b" type="number" inputmode="decimal" value="${s.custody}"><div class="row"><button class="btn" onclick="const _s=S.sites.find(x=>x.id===cur);if(_s)_s.custody=+$('b').value||0;save();$('dlg').close();render()">حفظ</button><button class="btn g" onclick="$('dlg').close()">إلغاء</button></div>`)}
+function delSite(){if(confirm("حذف الموقع وكل مصروفاته؟")){const s=S.sites.find(x=>x.id===cur);if(s)(s.expenses||[]).forEach(e=>idbDel(e.id));S.sites=S.sites.filter(x=>x.id!==cur);SETTLE=null;PEND=null;cur=null;save();view="home";render()}}
 function addExp(){dlg(`<h3>مصروف جديد</h3><input id="a" placeholder="البيان"><input id="b" type="number" inputmode="decimal" placeholder="المبلغ"><input id="im" type="file" accept="image/*"><div class="row"><button class="btn" onclick="saveExp()">حفظ</button><button class="btn g" onclick="$('dlg').close()">إلغاء</button></div>`)}
 function saveExp(){const d=$("a").value.trim(),m=+$("b").value;if(!d||!m)return;const file=$("im").files[0],id="e"+Date.now();
  const done=async(orig,thumb,cloud)=>{const e={id,desc:d,amt:m,img:thumb||""};
   if(orig){const ok=await idbPut(id,orig,cloud);if(ok)IMG[id]=orig;else e.img=cloud||orig}
-  S.sites.find(x=>x.id===cur).expenses.push(e);save();$("dlg").close();render()};
+  {const _s=S.sites.find(x=>x.id===cur);if(_s){_s.expenses=_s.expenses||[];_s.expenses.push(e)}}save();$("dlg").close();render()};
  if(!file)return done("","");
  const r=new FileReader();r.onload=async()=>{try{const orig=r.result,sm=await cnvSmart(orig),th=await mkThumb(orig);done(orig,th,sm.d)}catch(x){cerr(x)}};r.readAsDataURL(file)}
-function delExp(id){const s=S.sites.find(x=>x.id===cur);s.expenses=s.expenses.filter(e=>e.id!==id);idbDel(id);save();render()}
+function delExp(id){const s=S.sites.find(x=>x.id===cur);if(s)s.expenses=(s.expenses||[]).filter(e=>e.id!==id);idbDel(id);save();render()}
 function showImg(id){const e=S.sites.flatMap(s=>s.expenses).find(x=>x.id===id);if(!e)return;const loc=!!(IMG[id]&&IMGLOCAL[id]);dlg(`<img src="${okImg(IMG[id]||e.img)?(IMG[id]||e.img):""}" style="width:100%;max-height:78vh;object-fit:contain;border-radius:10px"><div class="m" style="font-size:12px;margin-top:6px;text-align:center">${loc?"📷 النسخة الأصلية كاملة الجودة (محفوظة على جهازك)":"☁️ نسخة مضغوطة من السحابة"}</div><button class="btn g" style="margin-top:8px" onclick="$('dlg').close()">إغلاق</button>`)}
 render();const IDBREADY=idbOpen().then(idbAll);IDBREADY.then(render);hint();
 setTimeout(function(){if(!window.CLOUD){const l=$("lerr");if(l)l.textContent="تعذر الاتصال بالخدمة، تأكد من الإنترنت وافتح التطبيق تاني"}},9000);
